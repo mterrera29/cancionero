@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  buildTranscriptWindow,
+  mergeRecognitionChunks,
+  RECOGNITION_WINDOW_WORDS,
   inferRecognitionLang,
   messageForSpeechError,
   shouldRestartAfterSpeechError,
@@ -40,4 +43,40 @@ test('recognition language defaults to es-AR and can come from the song', () => 
   const english = 'Purple haze all in my brain Lately things just dont seem the same Excuse me while I kiss the sky';
   assert.equal(inferRecognitionLang({ lyrics: english }), 'en-US');
   assert.equal(inferRecognitionLang({ language: 'es', lyrics: english }), 'es-AR');
+});
+
+test('dedupes Chrome interim rewrites and repeated finals', () => {
+  // Cada resultado extiende al anterior (Android/Chrome marca todo como final).
+  assert.deepEqual(
+    mergeRecognitionChunks(['hola', 'hola mundo', 'hola mundo como estas']),
+    ['hola', 'mundo', 'como', 'estas'],
+  );
+  // Final repetido + interino que lo reescribe con una palabra corregida.
+  assert.equal(
+    buildTranscriptWindow(['y volar volar volar', 'y volar volar volar', 'y volar volar volar sin mirar atras']),
+    'y volar volar volar sin mirar atras',
+  );
+  assert.equal(buildTranscriptWindow(['caminando por la bereda', 'caminando por la vereda bajo']), 'caminando por la vereda bajo');
+});
+
+test('keeps distinct consecutive phrases and trims overlapping heads', () => {
+  assert.equal(buildTranscriptWindow(['y volar', 'y canta el viento']), 'y volar y canta el viento');
+  assert.equal(buildTranscriptWindow(['el tiempo pasa lento', 'pasa lento las horas no se van']), 'el tiempo pasa lento las horas no se van');
+  // Una frase repetida en la cola no se duplica.
+  assert.equal(buildTranscriptWindow(['el tiempo pasa lento', 'pasa lento']), 'el tiempo pasa lento');
+});
+
+test('sliding window keeps only the last N words and handles empties', () => {
+  const long = Array.from({ length: 40 }, (_, i) => `palabra${i}`).join(' ');
+  const out = buildTranscriptWindow([long]).split(' ');
+  assert.equal(out.length, RECOGNITION_WINDOW_WORDS);
+  assert.equal(out[out.length - 1], 'palabra39');
+  assert.equal(buildTranscriptWindow([]), '');
+  assert.equal(buildTranscriptWindow(['', '  ']), '');
+  assert.equal(buildTranscriptWindow(['uno dos tres cuatro'], 2), 'tres cuatro');
+});
+
+test('short English and Spanish lyrics choose a useful recognition language', () => {
+  assert.equal(inferRecognitionLang({ lyrics: 'I will never leave' }), 'en-US');
+  assert.equal(inferRecognitionLang({ lyrics: 'Yo quiero cantar' }), 'es-AR');
 });

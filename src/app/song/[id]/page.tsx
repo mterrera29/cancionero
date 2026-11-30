@@ -249,7 +249,7 @@ export default function SongDetailsPage() {
             ) : null}
           </div>
           <div className="w-full flex flex-col" style={{ height: 'calc(100vh - 44px - 72px)' }}>
-            <LyricFollowNotice message={audioFollow.error} compact />
+            <LyricFollowNotice message={audioFollow.error ?? (audioFollow.listening && !audioFollow.paused && !audioFollow.held && audioFollow.searching ? 'Buscando tu línea…' : null)} compact />
             <div className="flex-1 min-h-0">
               <SongContentView
                 lyrics={song.lyrics}
@@ -348,7 +348,7 @@ export default function SongDetailsPage() {
                 </button>
               </div>
             </div>
-            <LyricFollowNotice message={audioFollow.error} />
+            <LyricFollowNotice message={audioFollow.error ?? (audioFollow.listening && !audioFollow.paused && !audioFollow.held && audioFollow.searching ? 'Buscando tu línea…' : null)} />
           </div>
 
           <SongContentView
